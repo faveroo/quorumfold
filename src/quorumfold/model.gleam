@@ -63,7 +63,11 @@ fn online(member: Member) -> Bool {
 
 fn understood(member: Member) -> Bool {
   case member.role {
-    "promotable" | "non_voter" -> member.state != "leader"
+    "promotable" | "non_voter" ->
+      case member.state {
+        "follower" | "down" | "noproc" | "nodedown" | "unavailable" -> True
+        _ -> False
+      }
     "voter" ->
       case member.state {
         "leader" | "follower" -> member.term >= 0
