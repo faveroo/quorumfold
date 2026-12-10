@@ -7,7 +7,7 @@ network="$prefix-net"
 scratch=$(mktemp -d)
 nodes=()
 cleanup() {
-  for name in "${nodes[@]}"; do docker rm -f "$name" >/dev/null 2>&1 || true; done
+  for name in "${nodes[@]}"; do docker rm -fv "$name" >/dev/null 2>&1 || true; done
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -f "$scratch/rabbitmq-queues" "$scratch/snapshot.json" "$scratch/retained.json" "$scratch/lost.json"
   rmdir "$scratch" || true
@@ -27,7 +27,13 @@ for host in qfa qfb qfc; do
   if [[ "$host" == qfa ]]; then ports=(-p 127.0.0.1::15672); fi
   docker run -d --name "$name" --hostname "$host" --network "$network" --network-alias "$host" \
     "${ports[@]}" -e RABBITMQ_ERLANG_COOKIE -e RABBITMQ_DEFAULT_PASS -e RABBITMQ_DEFAULT_USER=qftest \
-    -e 'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2' "$image" >/dev/null
+    -e 'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2' "$image" sh -ec '
+      umask 077
+      printf "%s" "$RABBITMQ_ERLANG_COOKIE" > /var/lib/rabbitmq/.erlang.cookie
+      chown rabbitmq:rabbitmq /var/lib/rabbitmq/.erlang.cookie
+      chmod 400 /var/lib/rabbitmq/.erlang.cookie
+      exec docker-entrypoint.sh rabbitmq-server
+    ' >/dev/null
   nodes+=("$name")
 done
 for name in "${nodes[@]}"; do
@@ -35,7 +41,7 @@ for name in "${nodes[@]}"; do
   ready=false
   for attempt in {1..45}; do
     if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]]; then break; fi
-    if docker exec "$name" rabbitmq-diagnostics -q check_running >/dev/null 2>&1; then
+    if docker exec --user rabbitmq "$name" rabbitmq-diagnostics -q check_running >/dev/null 2>&1; then
       ready=true
       break
     fi
@@ -48,7 +54,7 @@ for name in "${nodes[@]}"; do
   fi
 done
 for name in "${nodes[@]:1}"; do
-  docker exec "$name" rabbitmqctl --timeout 60 join_cluster rabbit@qfa
+  docker exec --user rabbitmq "$name" rabbitmqctl --timeout 60 join_cluster rabbit@qfa
 done
 export MGMT_PORT=$(docker port "${nodes[0]}" 15672/tcp | cut -d: -f2)
 python3 - <<'PY'
@@ -63,7 +69,7 @@ PY
 export QF_CONTAINER="${nodes[0]}"
 cat > "$scratch/rabbitmq-queues" <<'SH'
 #!/bin/sh
-exec docker exec "$QF_CONTAINER" rabbitmq-queues "$@"
+exec docker exec --user rabbitmq "$QF_CONTAINER" rabbitmq-queues "$@"
 SH
 chmod 700 "$scratch/rabbitmq-queues"
 export PATH="$scratch:$PATH"
