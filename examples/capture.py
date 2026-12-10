@@ -1,6 +1,8 @@
 """Capture one or more explicitly named quorum queues via a trusted local RabbitMQ CLI (POSIX)."""
 import json
 import os
+import selectors
+import signal
 import subprocess
 import sys
 import time
@@ -13,6 +15,37 @@ def checked_object(pairs):
     if len(obj) != len(pairs):
         raise ValueError("duplicate JSON key")
     return obj
+
+
+def command_output(command, timeout, limit=MAX_BYTES):
+    """Read a bounded byte stream under one wall-clock deadline, including child exit."""
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          start_new_session=True) as child:
+        try:
+            with selectors.DefaultSelector() as ready:
+                ready.register(child.stdout, selectors.EVENT_READ)
+                output = bytearray()
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not ready.select(remaining):
+                        raise subprocess.TimeoutExpired(command, timeout)
+                    block = os.read(child.stdout.fileno(), min(65536, limit + 1 - len(output)))
+                    if not block:
+                        break
+                    output.extend(block)
+                    if len(output) > limit:
+                        raise ValueError("excessive status output")
+            status = child.wait(timeout=max(0, deadline - time.monotonic()))
+            if status:
+                raise subprocess.CalledProcessError(status, command)
+            return bytes(output)
+        except BaseException:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
 
 
 def capture(names):
@@ -32,13 +65,11 @@ def capture(names):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise ValueError("capture window exceeded")
-        completed = subprocess.run(
+        output = command_output(
             ["rabbitmq-queues", "--quiet", "--formatter", "json", "--vhost", vhost, "quorum_status", name],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=min(30, remaining), check=True,
+            timeout=min(30, remaining),
         )
-        if len(completed.stdout) > MAX_BYTES:
-            raise ValueError("excessive status output")
-        members = json.loads(completed.stdout, object_pairs_hook=checked_object)
+        members = json.loads(output, object_pairs_hook=checked_object)
         if not isinstance(members, list) or not 1 <= len(members) <= 64:
             raise ValueError("expected status rows for a single queue")
         row = {"vhost": vhost, "name": name, "members": members}
