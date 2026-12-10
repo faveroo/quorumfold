@@ -42,6 +42,7 @@ jobs:
         run: |
           gleam export escript
           python3 scripts/smoke.py
+          python3 scripts/test_capture.py
           python3 scripts/bench.py
 
   integration:
