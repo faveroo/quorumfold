@@ -25,7 +25,19 @@ for host in qfa qfb qfc; do
   nodes+=("$name")
 done
 for name in "${nodes[@]}"; do
-  docker exec "$name" rabbitmqctl --timeout 100 await_startup
+  # A newly created container can answer EPMD before the broker registers itself.
+  ready=false
+  for attempt in {1..45}; do
+    if docker exec "$name" rabbitmq-diagnostics -q check_running >/dev/null 2>&1; then
+      ready=true
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$ready" != true ]]; then
+    echo "Broker failed its readiness check on $name" >&2
+    exit 1
+  fi
 done
 for name in "${nodes[@]:1}"; do
   docker exec "$name" rabbitmqctl --timeout 60 join_cluster rabbit@qfa
