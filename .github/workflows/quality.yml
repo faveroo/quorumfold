@@ -1,0 +1,99 @@
+name: Quality and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: erlef/setup-beam@0f75c29430f34bb5af4cce5e3b7f6a8860fca236 # v1
+        with:
+          otp-version: '29.1.2'
+          gleam-version: '1.19.2'
+      - name: Format and compile
+        run: |
+          gleam format --check src test
+          gleam build --warnings-as-errors
+          git diff --exit-code -- manifest.toml
+      - name: Tests and critical-line coverage
+        run: |
+          gleam test
+          escript scripts/coverage.escript
+      - name: Audit locked Hex archives and advisories
+        run: python3 scripts/audit.py
+      - name: Scan Git history for secrets
+        run: bash scripts/scan-history.sh
+      - name: Build documentation
+        run: gleam docs build
+      - name: Verify release artifact and benchmark
+        run: |
+          gleam export escript
+          python3 scripts/smoke.py
+          python3 scripts/test_capture.py
+          python3 scripts/bench.py
+
+  integration:
+    name: container-and-broker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@0f75c29430f34bb5af4cce5e3b7f6a8860fca236 # v1
+        with:
+          otp-version: '29.1.2'
+          gleam-version: '1.19.2'
+      - name: Run native capture against three RabbitMQ nodes
+        run: |
+          gleam export escript
+          bash scripts/live.sh
+      - name: Build and run the non-root container
+        run: |
+          docker build -t quorumfold:test .
+          bash scripts/scan-image.sh
+          test "$(docker inspect --format '{{.Config.User}}' quorumfold:test)" = '65532:65532'
+          docker run --rm --read-only --network none --cap-drop ALL -v "$PWD/examples:/input:ro" quorumfold:test at 1700000000 /input/snapshot.json rabbit@b
+
+  release:
+    name: publish tagged artifact
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [quality, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@0f75c29430f34bb5af4cce5e3b7f6a8860fca236 # v1
+        with:
+          otp-version: '29.1.2'
+          gleam-version: '1.19.2'
+      - name: Build and verify the tagged distribution
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('gleam.toml','rb'))['version'])")
+          test "$GITHUB_REF_NAME" = "v$version"
+          gleam export escript
+          python3 scripts/smoke.py
+          mkdir -p dist
+          cp quorumfold LICENSE NOTICE dist/
+          (cd dist && sha256sum quorumfold LICENSE NOTICE > SHA256SUMS)
+      - name: Publish on GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "quorumfold $GITHUB_REF_NAME" --notes-file CHANGELOG.md

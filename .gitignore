@@ -1,0 +1,7 @@
+/build/
+/dist/
+/quorumfold
+/quorumfold.cmd
+__pycache__/
+*.coverdata
+erl_crash.dump

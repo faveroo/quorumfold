@@ -1,0 +1,14 @@
+name = "quorumfold"
+version = "0.1.0"
+target = "erlang"
+gleam = ">= 1.19.2 and < 2.0.0"
+licences = ["Apache-2.0"]
+description = "Review multi-node RabbitMQ withdrawals against captured quorum queue evidence."
+repository = { type = "github", user = "faveroo", repo = "quorumfold" }
+
+[dependencies]
+gleam_stdlib = ">= 1.3.1 and < 2.0.0"
+gleam_json = ">= 3.1.0 and < 4.0.0"
+
+[dev-dependencies]
+gleeunit = ">= 1.11.0 and < 2.0.0"
