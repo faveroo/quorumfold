@@ -1,0 +1,4 @@
+/build/
+/dist/
+*.coverdata
+erl_crash.dump
