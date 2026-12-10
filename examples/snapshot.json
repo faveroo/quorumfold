@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "captured_at": 1700000000,
+  "queues": [
+    {
+      "vhost": "/",
+      "name": "orders",
+      "members": [
+        {
+          "Node Name": "rabbit@a",
+          "Raft State": "leader",
+          "Membership": "voter",
+          "Term": 7
+        },
+        {
+          "Node Name": "rabbit@b",
+          "Raft State": "follower",
+          "Membership": "voter",
+          "Term": 7
+        },
+        {
+          "Node Name": "rabbit@c",
+          "Raft State": "follower",
+          "Membership": "voter",
+          "Term": 7
+        }
+      ]
+    },
+    {
+      "vhost": "/",
+      "name": "receipts",
+      "members": [
+        {
+          "Node Name": "rabbit@a",
+          "Raft State": "leader",
+          "Membership": "voter",
+          "Term": 7
+        },
+        {
+          "Node Name": "rabbit@b",
+          "Raft State": "follower",
+          "Membership": "voter",
+          "Term": 7
+        },
+        {
+          "Node Name": "rabbit@d",
+          "Raft State": "follower",
+          "Membership": "voter",
+          "Term": 7
+        }
+      ]
+    }
+  ]
+}
