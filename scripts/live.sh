@@ -17,17 +17,24 @@ docker network create "$network" >/dev/null
 export RABBITMQ_ERLANG_COOKIE RABBITMQ_DEFAULT_PASS
 RABBITMQ_ERLANG_COOKIE=$(openssl rand -hex 24)
 RABBITMQ_DEFAULT_PASS=$(openssl rand -hex 24)
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  echo "::add-mask::$RABBITMQ_ERLANG_COOKIE"
+  echo "::add-mask::$RABBITMQ_DEFAULT_PASS"
+fi
 for host in qfa qfb qfc; do
   name="$prefix-$host"
   ports=()
   if [[ "$host" == qfa ]]; then ports=(-p 127.0.0.1::15672); fi
-  docker run -d --name "$name" --hostname "$host" --network "$network" --network-alias "$host"     "${ports[@]}" -e RABBITMQ_ERLANG_COOKIE -e RABBITMQ_DEFAULT_PASS -e RABBITMQ_DEFAULT_USER=qftest     -e 'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2 +SDcpu 1 +SDio 1' "$image" >/dev/null
+  docker run -d --name "$name" --hostname "$host" --network "$network" --network-alias "$host" \
+    "${ports[@]}" -e RABBITMQ_ERLANG_COOKIE -e RABBITMQ_DEFAULT_PASS -e RABBITMQ_DEFAULT_USER=qftest \
+    -e 'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=+S 2:2' "$image" >/dev/null
   nodes+=("$name")
 done
 for name in "${nodes[@]}"; do
   # A newly created container can answer EPMD before the broker registers itself.
   ready=false
   for attempt in {1..45}; do
+    if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]]; then break; fi
     if docker exec "$name" rabbitmq-diagnostics -q check_running >/dev/null 2>&1; then
       ready=true
       break
@@ -36,6 +43,7 @@ for name in "${nodes[@]}"; do
   done
   if [[ "$ready" != true ]]; then
     echo "Broker failed its readiness check on $name" >&2
+    docker logs --tail 70 "$name" >&2
     exit 1
   fi
 done
