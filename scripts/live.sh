@@ -89,3 +89,26 @@ for name, expected in [('retained', 2), ('lost', 1)]:
     assert (row['voters'],row['required'],row['remaining']) == (3,2,expected), row
 print('Live RabbitMQ capture: one withdrawal retained majority, two lost majority.')
 PY
+
+# Removing an already-observed member must never increase the apparent safety margin.
+docker stop -t 15 "${nodes[2]}" >/dev/null
+python3 examples/capture.py / orders > "$scratch/snapshot.json"
+status=0
+escript quorumfold check "$scratch/snapshot.json" rabbit@qfa > "$scratch/lost.json" || status=$?
+test "$status" = 1 || test "$status" = 2
+python3 - "$scratch/lost.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as report:
+    assert json.load(report)["queues"][0]["status"] in {"majority_lost", "indeterminate"}
+PY
+docker start "${nodes[2]}" >/dev/null
+for attempt in {1..30}; do
+  if python3 examples/capture.py / orders > "$scratch/snapshot.json" &&
+     escript quorumfold check "$scratch/snapshot.json" rabbit@qfa > "$scratch/retained.json"; then
+    echo "Fresh capture observed recovery of the third voting member."
+    exit 0
+  fi
+  sleep 1
+done
+echo "Voting membership did not recover within the test window." >&2
+exit 1
