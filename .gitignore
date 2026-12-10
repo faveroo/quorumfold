@@ -1,5 +1,6 @@
 /build/
 /dist/
 /quorumfold
+/quorumfold.cmd
 *.coverdata
 erl_crash.dump
