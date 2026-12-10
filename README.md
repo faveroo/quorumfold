@@ -6,7 +6,7 @@ A three-member queue can tolerate either of two nodes going away separately. Tak
 
 ## Run the example
 
-Install Erlang/OTP 29, then download the escript and SHA256SUMS from the [release](https://github.com/faveroo/quorumfold/releases/tag/v0.1.0). In the directory containing those two files:
+Install Erlang/OTP 29, then download the escript, LICENSE, NOTICE and SHA256SUMS from the [release](https://github.com/faveroo/quorumfold/releases/tag/v0.1.0). In the directory containing the four files:
 
 ```sh
 sha256sum -c SHA256SUMS
