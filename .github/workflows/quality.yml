@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: erlef/setup-beam@0f75c29430f34bb5af4cce5e3b7f6a8860fca236 # v1
         with:
           otp-version: '29.1.2'
@@ -33,6 +34,8 @@ jobs:
           escript scripts/coverage.escript
       - name: Audit locked Hex archives and advisories
         run: python3 scripts/audit.py
+      - name: Scan Git history for secrets
+        run: bash scripts/scan-history.sh
       - name: Build documentation
         run: gleam docs build
       - name: Verify release artifact and benchmark
