@@ -15,8 +15,7 @@ fn subsets(nodes: List(String)) -> List(List(String)) {
 // Check all simultaneous plans against a direct majority inequality in groups of sizes 1–7.
 pub fn exhaustive_majority_law_test() {
   list.each([1, 2, 3, 4, 5, 6, 7], fn(size) {
-    let names =
-      list.map(list.take(["a", "b", "c", "d", "e", "f", "g"], size), fn(s) { s })
+    let names = list.take(["a", "b", "c", "d", "e", "f", "g"], size)
     let members =
       list.map(names, fn(n) {
         let state = case n {

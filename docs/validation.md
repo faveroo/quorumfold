@@ -10,6 +10,8 @@ Gleeunit ran 12 tests. One test compares all 254 withdrawal subsets across group
 
 OTP Cover reported 95/95 covered executable lines across the voting model, input decoder and result renderer. It also reported 14/17 in the entry module and 21/33 in the native I/O boundary. The 85% gate applies to the declared critical modules. Line coverage does not measure every branch.
 
+The POSIX capture suite exercises four more cases covering the byte ceiling, command deadline and exit, invalid inventories and ambiguous status JSON. Black-box checks run against both real process exit codes and a live RabbitMQ cluster. The final Linux image is exercised offline with its filesystem read-only and Linux capabilities dropped.
+
 ## Measurements
 
 Run `gleam export escript` and `python3 scripts/bench.py` from the root. The fixture contains 1,000 queues with three voters each, occupying 279,939 bytes. Each of nine samples launches a fresh VM, evaluates one withdrawal, writes the full result to a pipe and checks the output. Nine version queries measure startup separately.
@@ -26,4 +28,6 @@ The build and formatting checks passed locally. The Hex release API reported zer
 
 Gitleaks 8.30.1 found zero matches in the initial local Git history. CI repeats this check. Trivy 0.77.0 identified 53 high-severity package findings in the initial Debian runtime candidate. The Alpine candidate reduced this to three package occurrences of a single BusyBox advisory. The Dockerfile pins all three packages to the distribution's fixed version, and CI scans the final Linux image. The image scan covers OS package advisories known to the scanner. The application dependencies are checked separately against Hex. [OWASP threat modeling](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html) · [Trivy](https://github.com/aquasecurity/trivy)
 
-The Docker build and live three-node capture run in the Linux integration job. Only RabbitMQ quorum queues are included. Snapshots are unsigned and collection is sequential. A collector can omit queues or supply untrue voting evidence. The next pilot should check the tool against real change records.
+The Linux integration job built the non-root image, ran the escript under its read-only settings and verified three actual RabbitMQ 4.4.1 voters. Removing one hypothetical node retained two votes; removing two retained one. Trivy reported zero HIGH/CRITICAL OS-package findings in the patched Linux/amd64 image with its database on the test date. [Broker, container and scan evidence](https://github.com/faveroo/quorumfold/actions/runs/48445294587/job/148807208382)
+
+Only RabbitMQ quorum queues are included. Snapshots are unsigned and collection is sequential. A collector can omit queues or supply untrue voting evidence. The next pilot should check the tool against real change records.
