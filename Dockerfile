@@ -6,7 +6,7 @@ COPY src ./src
 COPY README.md LICENSE NOTICE ./
 RUN gleam export escript
 
-FROM erlang:29.2-alpine@sha256:735d4cac5b1e8c6e048a3de69ccdea36d6e35c0683ae0a2de05cb40d3725422a
+FROM erlang:29.2-alpine@sha256:4457b77a9439da412df215c6d7945cdac6bc6a1deedcaea5034e93895e2e282c
 ## Preserve the patched minimum while allowing Alpine security revisions to rotate.
 RUN apk add --no-cache --upgrade 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
 COPY --from=builder --chmod=0555 /app/quorumfold /opt/quorumfold
